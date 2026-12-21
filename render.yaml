@@ -11,13 +11,13 @@ services:
     region: ohio
     plan: free
     branch: master
-    autoDeploy: true
-    buildCommand: pip install --upgrade pip && pip install .
+    # Deploy only after GitHub checks (CI) pass on the new commit.
+    autoDeployTrigger: checksPass
+    buildCommand: pip install .
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
+    # Python version comes from .python-version (latest 3.12 patch).
     envVars:
-      - key: PYTHON_VERSION
-        value: "3.12.8"
       # Render gives a postgresql:// URL; app/config.py must rewrite the
       # scheme to postgresql+asyncpg:// before handing it to SQLAlchemy.
       - key: DATABASE_URL
@@ -44,4 +44,7 @@ databases:
     user: firstaiapp
     region: ohio
     plan: free
-    postgresMajorVersion: "16"
+    postgresMajorVersion: "18"
+    # Empty list: no connections from the public internet, only from
+    # services on Render's private network (the web service above).
+    ipAllowList: []
