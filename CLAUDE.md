@@ -43,17 +43,17 @@ Use exactly this stack. Do not add a dependency without asking.
 - **`python-pptx`** renders the review deck; **`reportlab`** renders the
   Monthly Report PDF.
 - **`tzdata`** for the IANA time zone database.
+- **`exifread`** reads EXIF capture dates (JPEG, TIFF, HEIC, PNG, WebP). Pure
+  Python; it reads metadata only and never decodes the image.
+- **`python-multipart`**, which FastAPI needs to accept file uploads.
 - Tests: **`pytest`** + **`pytest-asyncio`**, **`respx`** for HTTP mocking.
 - Quality: **`ruff`** (lint and format), **`mypy --strict`** on `app/`.
 
 Deployment target is Render's native Python runtime: no system packages.
 Every dependency must ship as a pure Python wheel or a manylinux wheel.
 
-> Open question: reading EXIF/XMP needs a parser, and none is in the stack.
-> Do not add one (Pillow, exifread, piexif, …) or hand-roll a full EXIF/HEIC
-> parser without the owner's decision. Until then, keep metadata extraction
-> behind the `DateExtractor` interface in `app/dates/` so the parser can be
-> swapped in.
+Metadata extraction stays behind the `DateExtractor` protocol in
+`app/dates/exif.py`, so the parser can be swapped. XMP dates are not read yet.
 
 ## Layout
 
@@ -66,7 +66,8 @@ app/
   schemas/           Pydantic v2 request/response models
   api/               FastAPI routers (thin: validate, call a service, return)
   services/          business logic; no FastAPI or Slack imports here
-  dates/             date evidence extraction and resolution
+  dates/             date evidence (EXIF, filename, timestamps) and resolution
+  static/            the upload page served at /
   sources/           httpx clients for connected photo sources
   agent/             Anthropic SDK agent loop and its tools
   slack/             Slack Bolt app (Phase 1 interface)
