@@ -70,3 +70,10 @@ def test_skips_blank_exif_dates() -> None:
 @pytest.mark.parametrize("data", [b"", b"not an image", b"\xff\xd8\xff\xe1\x00\x02\xff\xd9"])
 def test_unreadable_files_give_no_dates(data: bytes) -> None:
     assert ExifreadExtractor().extract(data) == []
+
+
+def test_reads_exif_from_the_first_megabyte_only() -> None:
+    # The page sends only the start of large files; EXIF sits at the front of a JPEG.
+    data = jpeg_with_exif(original="2023:04:15 10:15:00") + b"\x00" * (3 * 1024 * 1024)
+    [found] = ExifreadExtractor().extract(data[: 1024 * 1024])
+    assert found.wall_time == datetime(2023, 4, 15, 10, 15)

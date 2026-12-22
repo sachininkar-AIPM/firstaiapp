@@ -70,11 +70,11 @@ def test_most_trusted_evidence_wins(
 
 
 def test_folder_uses_local_date_at_capture() -> None:
-    # 23:30 at UTC-05:00 is the next day in UTC; the folder keeps the local day.
+    # 23:30 at UTC-05:00 is already next year in UTC; the folder keeps the local month.
     tz = timezone(timedelta(hours=-5))
     resolved = resolve([ev(DateSource.EXIF_ORIGINAL, datetime(2023, 12, 31, 23, 30), tz)], CHICAGO)
     assert resolved is not None
-    assert resolved.folder == "2023/12/31"
+    assert resolved.folder == "2023/12"
     assert resolved.taken_at.astimezone(UTC).date().isoformat() == "2024-01-01"
     assert resolved.zone_assumed is False
 
@@ -84,7 +84,7 @@ def test_missing_offset_assumes_default_zone() -> None:
     assert resolved is not None
     assert resolved.zone_assumed is True
     assert resolved.taken_at.tzinfo is CHICAGO
-    assert resolved.folder == "2024/02/29"
+    assert resolved.folder == "2024/02"
 
 
 def test_conflicts_ignore_file_modified_time() -> None:
@@ -107,6 +107,14 @@ def test_conflicting_filename_is_reported() -> None:
     assert resolved.conflicts == (other,)
 
 
+def test_timestamp_drops_milliseconds() -> None:
+    utc = datetime(2024, 5, 1, 12, 0, 0, tzinfo=UTC)
+    evidence = evidence_from_timestamp(
+        DateSource.FILE_MODIFIED, int(utc.timestamp() * 1000) + 852, CHICAGO, "test"
+    )
+    assert evidence.wall_time == datetime(2024, 5, 1, 7, 0, 0)
+
+
 @pytest.mark.parametrize(
     ("utc", "local"),
     [
@@ -127,5 +135,5 @@ def test_timestamp_to_local_wall_time_across_dst(utc: datetime, local: datetime)
     assert evidence.wall_time == local
     resolved = resolve([evidence], CHICAGO)
     assert resolved is not None
-    assert resolved.folder == local.strftime("%Y/%m/%d")
+    assert resolved.folder == local.strftime("%Y/%m")
     assert resolved.zone_assumed is False

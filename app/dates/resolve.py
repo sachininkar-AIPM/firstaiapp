@@ -11,7 +11,7 @@ class ResolvedDate:
     taken_at: datetime  # timezone-aware
     source: DateSource
     confidence: Confidence
-    folder: str  # YYYY/MM/DD of the local date at capture
+    folder: str  # YYYY/MM of the local date at capture
     zone_assumed: bool  # True when the evidence had no zone and default_tz was used
     conflicts: tuple[DateEvidence, ...]  # EXIF/filename evidence on another local date
 
@@ -20,7 +20,8 @@ def evidence_from_timestamp(
     source: DateSource, epoch_ms: int, tz: tzinfo, detail: str
 ) -> DateEvidence:
     """Evidence from a UTC epoch timestamp, read as a wall clock in ``tz``."""
-    local = datetime.fromtimestamp(epoch_ms / 1000, tz=UTC).astimezone(tz)
+    # Whole seconds: EXIF and filenames have no finer precision either.
+    local = datetime.fromtimestamp(epoch_ms // 1000, tz=UTC).astimezone(tz)
     return DateEvidence(source=source, wall_time=local.replace(tzinfo=None), tz=tz, detail=detail)
 
 
@@ -35,8 +36,9 @@ def _confidence(winner: DateEvidence) -> Confidence:
 def resolve(evidence: list[DateEvidence], default_tz: tzinfo) -> ResolvedDate | None:
     """Return the most trusted evidence as a resolved date, or ``None`` if there is none.
 
-    The folder is the wall-clock date at capture: a photo taken at 23:30 in
-    Chicago is filed under that day, wherever the server is. When the winning
+    The folder is the wall-clock year and month at capture: a photo taken at
+    23:30 on 31 December in Chicago is filed under that December, wherever the
+    server is. When the winning
     evidence has no zone, ``default_tz`` (the user's zone) is assumed and the
     confidence is never higher than medium.
     """
@@ -57,7 +59,7 @@ def resolve(evidence: list[DateEvidence], default_tz: tzinfo) -> ResolvedDate | 
         taken_at=taken_at,
         source=winner.source,
         confidence=_confidence(winner),
-        folder=winner.wall_time.strftime("%Y/%m/%d"),
+        folder=winner.wall_time.strftime("%Y/%m"),
         zone_assumed=zone_assumed,
         conflicts=conflicts,
     )

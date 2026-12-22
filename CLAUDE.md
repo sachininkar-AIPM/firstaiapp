@@ -5,8 +5,8 @@ Guidance for Claude Code when working in this repository.
 ## Product
 
 An image-sorting service. It takes a user's photos from a connected source,
-works out when each one was taken, and files them into a date hierarchy
-(`YYYY/MM/DD`). An agent built on the Anthropic SDK drives the work: it lists
+works out when each one was taken, and files them into year and month folders
+(`YYYY/MM`, e.g. `2023/07`); photos with no date at all go to `Unsorted`. An agent built on the Anthropic SDK drives the work: it lists
 sources, reads metadata, resolves conflicting or missing dates, and proposes a
 sort for the user to approve. Phase 1 is operated from Slack.
 
@@ -67,7 +67,7 @@ app/
   api/               FastAPI routers (thin: validate, call a service, return)
   services/          business logic; no FastAPI or Slack imports here
   dates/             date evidence (EXIF, filename, timestamps) and resolution
-  static/            the upload page served at /
+  static/            the web page served at / (plain HTML, CSS and ES modules)
   sources/           httpx clients for connected photo sources
   agent/             Anthropic SDK agent loop and its tools
   slack/             Slack Bolt app (Phase 1 interface)
@@ -122,9 +122,9 @@ tests/               mirrors app/; unit and integration tests
   back to UTC silently when a zone fails to load: raise.
 - The SLA clock runs in `America/Chicago`. Business-day and due-time logic
   takes the zone from settings and is tested across DST changes.
-- An image's sort folder uses the local date at capture. If no offset is
-  known, use the user's configured zone and mark the date as lower
-  confidence.
+- An image's sort folder is the local year and month at capture (`YYYY/MM`).
+  If no offset is known, use the user's configured zone and mark the date as
+  lower confidence.
 
 ### Database
 
@@ -151,6 +151,26 @@ tests/               mirrors app/; unit and integration tests
 - The review deck is rendered with `python-pptx` and the Monthly Report with
   `reportlab`. **Nothing else writes a document.** No HTML-to-PDF, no
   LibreOffice, no system binaries.
+
+### Web page (`app/static/`)
+
+- **Sort a folder** moves photos inside a folder on the user's own computer,
+  in the browser, with the File System Access API (Chrome and Edge only).
+  The server never sees the folder: it only reads dates from the bytes the
+  page sends (the first 1 MB of each file, or the whole file when that held
+  no EXIF date). Rules the page must keep:
+  - Show the plan and get confirmation before moving anything.
+  - Never overwrite: a clashing name gets ` (1)`, ` (2)`, ….
+  - Write the `photo-sort-log-*.json` undo log into the folder before the
+    first move; undo works from that log after the tab is closed.
+  - Without native `move()`, copy, check the copy's size, then delete the
+    original; on any failure leave the original in place.
+  - Only photos at the top of the chosen folder are sorted.
+- **Preview photos** uploads photos and shows where each would go; nothing is
+  stored or moved.
+- There is no JavaScript test runner in the stack: check page changes in a
+  real browser (Playwright, with the private file system standing in for a
+  picked folder) before finishing.
 
 ### HTTP
 

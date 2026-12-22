@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app.config import Settings, get_settings
+from app.dates.evidence import DateSource
 from app.dates.exif import DateExtractor, ExifreadExtractor
 from app.schemas.preview import EvidenceOut, ImagePreviewOut, PreviewResponse
 from app.services.sort_preview import ImagePreview, preview_image
@@ -29,6 +30,9 @@ def _to_out(p: ImagePreview) -> ImagePreviewOut:
         confidence=r.confidence.value if r else None,
         zone_assumed=r.zone_assumed if r else False,
         has_conflict=bool(r and r.conflicts),
+        has_exif_date=any(
+            e.source in (DateSource.EXIF_ORIGINAL, DateSource.EXIF_OTHER) for e in p.evidence
+        ),
         evidence=[
             EvidenceOut(
                 source=e.source.label,
@@ -85,6 +89,7 @@ async def preview(
                     confidence=None,
                     zone_assumed=False,
                     has_conflict=False,
+                    has_exif_date=False,
                     evidence=[],
                     error=f"Larger than {limit_mb} MB; skipped",
                 )
