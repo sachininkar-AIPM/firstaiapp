@@ -31,6 +31,21 @@ async def test_index_page_is_served() -> None:
     assert "Photo date sorter" in response.text
 
 
+@pytest.mark.parametrize(
+    ("path", "content_type"),
+    [
+        ("/static/app.css", "text/css"),
+        ("/static/common.js", "javascript"),
+        ("/static/save-to-pictures.js", "javascript"),
+    ],
+)
+async def test_static_assets_are_served(path: str, content_type: str) -> None:
+    async with _client() as client:
+        response = await client.get(path)
+    assert response.status_code == 200
+    assert content_type in response.headers["content-type"]
+
+
 async def test_preview_resolves_each_file() -> None:
     copied = datetime(2025, 6, 1, 12, tzinfo=UTC)
     files = [
@@ -54,20 +69,23 @@ async def test_preview_resolves_each_file() -> None:
     assert body["timezone"] == "America/Chicago"
     camera, named, plain = body["images"]
 
-    assert camera["folder"] == "2023/04/15"
+    assert camera["folder"] == "2023/Apr"
+    assert camera["has_exif_date"] is True
     assert camera["confidence"] == "high"
     assert camera["taken_at"] == "2023-04-15T10:15:00+05:30"
     assert camera["zone_assumed"] is False
     assert len(camera["evidence"]) == 2
 
-    assert named["folder"] == "2022/01/02"
+    assert named["folder"] == "2022/Jan"
+    assert named["has_exif_date"] is False
     assert named["source"] == "Date in filename"
     assert named["zone_assumed"] is True
 
-    assert plain["folder"] == "2025/06/01"
+    assert plain["folder"] == "2025/Jun"
     assert plain["confidence"] == "low"
 
-    assert body["folders"] == {"2022/01/02": 1, "2023/04/15": 1, "2025/06/01": 1}
+    assert body["folders"] == {"2022/Jan": 1, "2023/Apr": 1, "2025/Jun": 1}
+    assert list(body["folders"]) == ["2022/Jan", "2023/Apr", "2025/Jun"]
 
 
 async def test_file_without_any_date_is_unsorted() -> None:
@@ -110,7 +128,7 @@ async def test_oversized_file_is_skipped_not_fatal() -> None:
     big, small = response.json()["images"]
     assert big["error"] is not None
     assert big["folder"] is None
-    assert small["folder"] == "2023/01/05"
+    assert small["folder"] == "2023/Jan"
 
 
 def test_settings_reject_unknown_zone() -> None:

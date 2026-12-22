@@ -3,244 +3,75 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Photo date sorter: preview</title>
-<style>
-  :root {
-    --bg: #f7f7f5; --panel: #fff; --text: #1d1d1b; --muted: #6b6b66; --line: #e3e3de;
-    --accent: #2f5fd0; --high: #1f7a3f; --medium: #9a6a00; --low: #b3261e;
-    color-scheme: light;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  }
-  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; }
-  h1 { font-size: 24px; margin: 0 0 4px; }
-  .sub { color: var(--muted); margin: 0 0 24px; }
-  #drop {
-    border: 2px dashed #b9b9b2; border-radius: 12px; background: var(--panel);
-    padding: 36px 20px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
-  }
-  #drop.over { border-color: var(--accent); background: #eef3ff; }
-  #drop strong { display: block; font-size: 17px; margin-bottom: 4px; }
-  #drop span { color: var(--muted); }
-  #picker { display: none; }
-  .bar { display: flex; gap: 12px; align-items: center; margin: 16px 0; flex-wrap: wrap; }
-  button {
-    font: inherit; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer;
-    background: var(--accent); color: #fff;
-  }
-  button.secondary { background: #e6e6e1; color: var(--text); }
-  button:disabled { opacity: .5; cursor: default; }
-  #status { color: var(--muted); }
-  #status.error { color: var(--low); }
-  .meta { color: var(--muted); font-size: 13px; }
-  section { margin-top: 28px; }
-  h2 { font-size: 17px; margin: 0 0 10px; }
-  .folders { display: flex; flex-wrap: wrap; gap: 8px; }
-  .folder {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
-    padding: 6px 10px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px;
-  }
-  .folder b { font-family: system-ui, sans-serif; margin-left: 6px; }
-  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-size: 13px; color: var(--muted); font-weight: 600; background: #fafaf8; }
-  tr:last-child td { border-bottom: 0; }
-  td.thumb { width: 72px; }
-  td.thumb img, td.thumb .noimg {
-    width: 56px; height: 56px; object-fit: cover; border-radius: 6px; background: #ecece8; display: block;
-  }
-  td.thumb .noimg { display: grid; place-items: center; font-size: 11px; color: var(--muted); }
-  .name { word-break: break-all; font-weight: 500; }
-  .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
-  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-  .pill.high { background: #e3f3e8; color: var(--high); }
-  .pill.medium { background: #fbf0d9; color: var(--medium); }
-  .pill.low, .pill.none { background: #fbe4e2; color: var(--low); }
-  .flag { color: var(--medium); font-size: 13px; }
-  details { margin-top: 4px; }
-  summary { cursor: pointer; color: var(--accent); font-size: 13px; }
-  details ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
-  .empty { color: var(--muted); }
-</style>
+<title>Photo date sorter</title>
+<link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
 <main>
   <h1>Photo date sorter</h1>
-  <p class="sub">Pick photos from your computer to see the date each one was taken and the
-    <span class="mono">YYYY/MM/DD</span> folder it would be sorted into. Nothing is stored.</p>
+  <p class="sub">Copies your photos into <span class="mono">pictures/YYYY/Mon</span> folders by the date
+    they were taken, for example <span class="mono">pictures/2023/Jun/</span>.</p>
 
-  <div id="drop" role="button" tabindex="0" aria-label="Choose photos">
-    <strong>Drop photos here, or click to choose</strong>
-    <span>JPEG, HEIC, PNG, TIFF, WebP and more. Select as many as you like.</span>
-  </div>
-  <input id="picker" type="file" accept="image/*,.heic,.heif" multiple>
+  <section class="step">
+    <h2>1. Choose photos</h2>
+    <div id="sp-drop" class="drop" role="button" tabindex="0" aria-label="Choose photos">
+      <strong>Drop photos here, or click to choose</strong>
+      <span>JPEG, HEIC, PNG, TIFF, WebP, RAW and more. Add as many as you like, from anywhere.</span>
+    </div>
+    <div class="bar">
+      <button id="sp-pick-files" type="button" class="secondary">Choose photos…</button>
+      <button id="sp-pick-folder" type="button" class="secondary">Choose a folder of photos…</button>
+      <button id="sp-clear-source" type="button" class="secondary" hidden>Clear</button>
+      <span id="sp-source-info" class="meta">No photos chosen yet.</span>
+    </div>
+    <input id="sp-files" type="file" accept="image/*,.heic,.heif,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2" multiple hidden>
+    <input id="sp-folder-input" type="file" webkitdirectory multiple hidden>
+  </section>
+
+  <section class="step">
+    <h2>2. Choose where to save</h2>
+    <p>Pick a folder on this computer. A <span class="mono">pictures</span> folder is created in it (or used, if
+      it's already there), and the photos are copied into year and month folders inside it. If you pick a folder
+      named <span class="mono">pictures</span>, it's used directly.</p>
+    <div id="sp-unsupported" class="notice warn" hidden>
+      <p><strong>This browser can't save into a folder.</strong> Open this page in Chrome or Edge on a computer
+        to copy photos. You can still choose photos here to see where each would go.</p>
+    </div>
+    <div class="bar">
+      <button id="sp-choose-dest" type="button" class="secondary">Choose folder…</button>
+      <span class="meta">Saving to: <span id="sp-dest" class="mono">not chosen</span></span>
+    </div>
+    <div id="sp-undo-offer" hidden></div>
+  </section>
 
   <div class="bar">
-    <button id="run" disabled>Sort preview</button>
-    <button id="clear" class="secondary" disabled>Clear</button>
-    <span id="status"></span>
+    <progress id="sp-progress" hidden></progress>
+    <span id="sp-status" class="status" role="status"></span>
   </div>
-  <div class="meta">Your time zone: <span id="tz" class="mono"></span>. It's used for photos whose date has no time zone.</div>
+  <div id="sp-result"></div>
 
-  <section id="folders-section" hidden>
+  <section id="sp-plan" class="step" hidden>
+    <h2>3. Check and copy</h2>
+    <div id="sp-summary"></div>
+    <div class="bar">
+      <button id="sp-copy" type="button" disabled>Copy photos</button>
+    </div>
     <h2>Folders</h2>
-    <div id="folders" class="folders"></div>
-  </section>
-
-  <section id="results-section" hidden>
-    <h2>Photos</h2>
+    <div id="sp-folders" class="folders"></div>
+    <h2 class="spaced">Photos</h2>
     <table>
-      <thead><tr><th></th><th>File</th><th>Taken</th><th>Folder</th><th>Date from</th><th>Confidence</th></tr></thead>
-      <tbody id="rows"></tbody>
+      <thead><tr><th></th><th>File</th><th>Taken</th><th>Goes to</th><th>Date from</th><th>Confidence</th></tr></thead>
+      <tbody id="sp-rows"></tbody>
     </table>
   </section>
+
+  <p class="meta">Your time zone: <span id="tz" class="mono"></span>. It's used for photos whose date has no time
+    zone. Your photos aren't uploaded or stored: only the first part of each file is sent, to read its date.</p>
 </main>
-
-<script>
-(() => {
-  const drop = document.getElementById("drop");
-  const picker = document.getElementById("picker");
-  const runBtn = document.getElementById("run");
-  const clearBtn = document.getElementById("clear");
-  const status = document.getElementById("status");
-  const rows = document.getElementById("rows");
-  const foldersEl = document.getElementById("folders");
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-  document.getElementById("tz").textContent = tz || "unknown (server default used)";
-
-  let files = [];
-  let objectUrls = [];
-
-  const setStatus = (text, isError = false) => {
-    status.textContent = text;
-    status.classList.toggle("error", isError);
-  };
-
-  const setFiles = (list) => {
-    files = Array.from(list).filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
-    runBtn.disabled = files.length === 0;
-    clearBtn.disabled = files.length === 0;
-    setStatus(files.length ? `${files.length} photo${files.length === 1 ? "" : "s"} selected` : "");
-  };
-
-  drop.addEventListener("click", () => picker.click());
-  drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); picker.click(); } });
-  picker.addEventListener("change", () => setFiles(picker.files));
-  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
-  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
-  drop.addEventListener("drop", (e) => setFiles(e.dataTransfer.files));
-
-  clearBtn.addEventListener("click", () => {
-    picker.value = "";
-    setFiles([]);
-    rows.replaceChildren();
-    foldersEl.replaceChildren();
-    document.getElementById("results-section").hidden = true;
-    document.getElementById("folders-section").hidden = true;
-    objectUrls.forEach(URL.revokeObjectURL);
-    objectUrls = [];
-  });
-
-  const el = (tag, attrs = {}, ...children) => {
-    const node = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) {
-      if (k === "class") node.className = v; else node.setAttribute(k, v);
-    }
-    for (const c of children) if (c != null) node.append(c);
-    return node;
-  };
-
-  const formatTaken = (iso) => {
-    // Show the wall-clock time as recorded, with its UTC offset.
-    const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(.*)$/.exec(iso);
-    if (!m) return iso;
-    const off = m[3] === "Z" ? "+00:00" : m[3];
-    return `${m[1]} ${m[2]} ${off ? "(UTC" + off + ")" : ""}`;
-  };
-
-  const render = (data) => {
-    rows.replaceChildren();
-    objectUrls.forEach(URL.revokeObjectURL);
-    objectUrls = [];
-
-    data.images.forEach((img, i) => {
-      const file = files[i];
-      let thumb;
-      if (file && /^image\/(jpeg|png|gif|webp|avif|bmp)$/.test(file.type)) {
-        const url = URL.createObjectURL(file);
-        objectUrls.push(url);
-        thumb = el("img", { src: url, alt: "" });
-      } else {
-        thumb = el("div", { class: "noimg" }, "no preview");
-      }
-
-      const nameCell = el("td", {}, el("div", { class: "name" }, img.filename));
-      if (img.error) nameCell.append(el("div", { class: "flag" }, img.error));
-      if (img.evidence.length) {
-        const list = el("ul");
-        img.evidence.forEach((e) => list.append(el("li", {},
-          `${e.source}: `, el("span", { class: "mono" }, e.local_time.replace("T", " ") + (e.utc_offset ? ` ${e.utc_offset}` : "")),
-          ` (${e.detail})`)));
-        nameCell.append(el("details", {}, el("summary", {}, `All dates found (${img.evidence.length})`), list));
-      }
-
-      const takenCell = el("td", { class: "mono" }, img.taken_at ? formatTaken(img.taken_at) : "-");
-      if (img.zone_assumed) takenCell.append(el("div", { class: "flag" }, "time zone assumed"));
-      if (img.has_conflict) takenCell.append(el("div", { class: "flag" }, "other dates disagree"));
-
-      const conf = img.confidence || "none";
-      rows.append(el("tr", {},
-        el("td", { class: "thumb" }, thumb),
-        nameCell,
-        takenCell,
-        el("td", { class: "mono" }, img.folder || "unsorted"),
-        el("td", {}, img.source || "No date found"),
-        el("td", {}, el("span", { class: `pill ${conf}` }, conf)),
-      ));
-    });
-
-    foldersEl.replaceChildren();
-    const entries = Object.entries(data.folders);
-    const unsorted = data.images.filter((i) => !i.folder).length;
-    entries.forEach(([folder, n]) => foldersEl.append(el("div", { class: "folder" }, folder, el("b", {}, String(n)))));
-    if (unsorted) foldersEl.append(el("div", { class: "folder" }, "unsorted", el("b", {}, String(unsorted))));
-    if (!entries.length && !unsorted) foldersEl.append(el("span", { class: "empty" }, "No folders"));
-
-    document.getElementById("results-section").hidden = false;
-    document.getElementById("folders-section").hidden = false;
-  };
-
-  runBtn.addEventListener("click", async () => {
-    if (!files.length) return;
-    const form = new FormData();
-    files.forEach((f) => {
-      form.append("files", f, f.name);
-      form.append("last_modified", String(f.lastModified || 0));
-    });
-    if (tz) form.append("timezone", tz);
-
-    runBtn.disabled = true;
-    setStatus(`Reading ${files.length} photo${files.length === 1 ? "" : "s"}…`);
-    try {
-      const res = await fetch("/api/preview", { method: "POST", body: form });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) {
-        const msg = body && typeof body.detail === "string" ? body.detail : `Request failed (${res.status})`;
-        throw new Error(msg);
-      }
-      render(body);
-      const sorted = body.images.filter((i) => i.folder).length;
-      setStatus(`${sorted} of ${body.images.length} photos have a date.`);
-    } catch (err) {
-      setStatus(err.message || "Something went wrong", true);
-    } finally {
-      runBtn.disabled = files.length === 0;
-    }
-  });
-})();
+<script type="module">
+  import { browserTimeZone } from "/static/common.js";
+  document.getElementById("tz").textContent = browserTimeZone() || "unknown (server default used)";
 </script>
+<script type="module" src="/static/save-to-pictures.js"></script>
 </body>
 </html>

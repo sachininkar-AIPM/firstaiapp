@@ -19,6 +19,7 @@ class ImagePreviewOut(BaseModel):
     confidence: str | None
     zone_assumed: bool
     has_conflict: bool
+    has_exif_date: bool  # any EXIF date was found, whether or not it won
     evidence: list[EvidenceOut]
     error: str | None = None
 
@@ -26,4 +27,4 @@ class ImagePreviewOut(BaseModel):
 class PreviewResponse(BaseModel):
     timezone: str
     images: list[ImagePreviewOut]
-    folders: dict[str, int]  # folder -> number of images
+    folders: dict[str, int]  # folder -> number of images, in calendar order
