@@ -27,4 +27,4 @@ class ImagePreviewOut(BaseModel):
 class PreviewResponse(BaseModel):
     timezone: str
     images: list[ImagePreviewOut]
-    folders: dict[str, int]  # folder -> number of images
+    folders: dict[str, int]  # folder -> number of images, in calendar order

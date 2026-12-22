@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from app.config import Settings, get_settings
 from app.dates.evidence import DateSource
 from app.dates.exif import DateExtractor, ExifreadExtractor
+from app.dates.resolve import folder_sort_key
 from app.schemas.preview import EvidenceOut, ImagePreviewOut, PreviewResponse
 from app.services.sort_preview import ImagePreview, preview_image
 
@@ -107,4 +108,8 @@ async def preview(
         images.append(_to_out(result))
 
     folders = Counter(i.folder for i in images if i.folder)
-    return PreviewResponse(timezone=zone_name, images=images, folders=dict(sorted(folders.items())))
+    return PreviewResponse(
+        timezone=zone_name,
+        images=images,
+        folders={f: folders[f] for f in sorted(folders, key=folder_sort_key)},
+    )

@@ -36,8 +36,7 @@ async def test_index_page_is_served() -> None:
     [
         ("/static/app.css", "text/css"),
         ("/static/common.js", "javascript"),
-        ("/static/preview.js", "javascript"),
-        ("/static/folder-sort.js", "javascript"),
+        ("/static/save-to-pictures.js", "javascript"),
     ],
 )
 async def test_static_assets_are_served(path: str, content_type: str) -> None:
@@ -70,22 +69,23 @@ async def test_preview_resolves_each_file() -> None:
     assert body["timezone"] == "America/Chicago"
     camera, named, plain = body["images"]
 
-    assert camera["folder"] == "2023/04"
+    assert camera["folder"] == "2023/Apr"
     assert camera["has_exif_date"] is True
     assert camera["confidence"] == "high"
     assert camera["taken_at"] == "2023-04-15T10:15:00+05:30"
     assert camera["zone_assumed"] is False
     assert len(camera["evidence"]) == 2
 
-    assert named["folder"] == "2022/01"
+    assert named["folder"] == "2022/Jan"
     assert named["has_exif_date"] is False
     assert named["source"] == "Date in filename"
     assert named["zone_assumed"] is True
 
-    assert plain["folder"] == "2025/06"
+    assert plain["folder"] == "2025/Jun"
     assert plain["confidence"] == "low"
 
-    assert body["folders"] == {"2022/01": 1, "2023/04": 1, "2025/06": 1}
+    assert body["folders"] == {"2022/Jan": 1, "2023/Apr": 1, "2025/Jun": 1}
+    assert list(body["folders"]) == ["2022/Jan", "2023/Apr", "2025/Jun"]
 
 
 async def test_file_without_any_date_is_unsorted() -> None:
@@ -128,7 +128,7 @@ async def test_oversized_file_is_skipped_not_fatal() -> None:
     big, small = response.json()["images"]
     assert big["error"] is not None
     assert big["folder"] is None
-    assert small["folder"] == "2023/01"
+    assert small["folder"] == "2023/Jan"
 
 
 def test_settings_reject_unknown_zone() -> None:

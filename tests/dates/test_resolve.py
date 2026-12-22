@@ -4,7 +4,13 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.dates.evidence import Confidence, DateEvidence, DateSource
-from app.dates.resolve import evidence_from_timestamp, resolve
+from app.dates.resolve import (
+    MONTHS,
+    evidence_from_timestamp,
+    folder_sort_key,
+    month_folder,
+    resolve,
+)
 
 CHICAGO = ZoneInfo("America/Chicago")
 
@@ -74,7 +80,7 @@ def test_folder_uses_local_date_at_capture() -> None:
     tz = timezone(timedelta(hours=-5))
     resolved = resolve([ev(DateSource.EXIF_ORIGINAL, datetime(2023, 12, 31, 23, 30), tz)], CHICAGO)
     assert resolved is not None
-    assert resolved.folder == "2023/12"
+    assert resolved.folder == "2023/Dec"
     assert resolved.taken_at.astimezone(UTC).date().isoformat() == "2024-01-01"
     assert resolved.zone_assumed is False
 
@@ -84,7 +90,7 @@ def test_missing_offset_assumes_default_zone() -> None:
     assert resolved is not None
     assert resolved.zone_assumed is True
     assert resolved.taken_at.tzinfo is CHICAGO
-    assert resolved.folder == "2024/02"
+    assert resolved.folder == "2024/Feb"
 
 
 def test_conflicts_ignore_file_modified_time() -> None:
@@ -135,5 +141,38 @@ def test_timestamp_to_local_wall_time_across_dst(utc: datetime, local: datetime)
     assert evidence.wall_time == local
     resolved = resolve([evidence], CHICAGO)
     assert resolved is not None
-    assert resolved.folder == local.strftime("%Y/%m")
+    assert resolved.folder == f"{local.year}/{MONTHS[local.month - 1]}"
     assert resolved.zone_assumed is False
+
+
+@pytest.mark.parametrize(
+    ("month", "name"),
+    [
+        (1, "Jan"),
+        (2, "Feb"),
+        (3, "Mar"),
+        (4, "Apr"),
+        (5, "May"),
+        (6, "Jun"),
+        (7, "Jul"),
+        (8, "Aug"),
+        (9, "Sep"),
+        (10, "Oct"),
+        (11, "Nov"),
+        (12, "Dec"),
+    ],
+)
+def test_month_folder_names(month: int, name: str) -> None:
+    assert month_folder(datetime(2023, month, 15)) == f"2023/{name}"
+
+
+def test_folders_sort_by_calendar() -> None:
+    folders = ["2023/Jan", "Unsorted", "2022/Dec", "2023/Apr", "2023/Feb", "2023/Dec"]
+    assert sorted(folders, key=folder_sort_key) == [
+        "2022/Dec",
+        "2023/Jan",
+        "2023/Feb",
+        "2023/Apr",
+        "2023/Dec",
+        "Unsorted",
+    ]

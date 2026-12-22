@@ -9,102 +9,69 @@
 <body>
 <main>
   <h1>Photo date sorter</h1>
-  <p class="sub">Sort photos into <span class="mono">YYYY/MM</span> folders by the date they were taken.</p>
+  <p class="sub">Copies your photos into <span class="mono">pictures/YYYY/Mon</span> folders by the date
+    they were taken, for example <span class="mono">pictures/2023/Jun/</span>.</p>
 
-  <div class="tabs" role="tablist">
-    <button class="tab" role="tab" id="tab-folder" aria-controls="panel-folder" aria-selected="true">Sort a folder</button>
-    <button class="tab" role="tab" id="tab-preview" aria-controls="panel-preview" aria-selected="false">Preview photos</button>
-  </div>
-
-  <!-- Sort a folder -->
-  <div id="panel-folder" role="tabpanel" aria-labelledby="tab-folder">
-    <div id="fs-unsupported" class="notice warn" hidden>
-      <p><strong>This browser can't move files in a folder.</strong></p>
-      <p>Open this page in Chrome or Edge on a computer to sort a folder. You can still use
-        <em>Preview photos</em> here to check dates.</p>
-    </div>
-
-    <div id="fs-start">
-      <p>Choose a folder of photos on this computer. The photos at the top of the folder are moved
-        into year and month subfolders, for example <span class="mono">2023/07/</span>. Photos with no date go
-        to <span class="mono">Unsorted/</span>. You see the plan first, and nothing moves until you confirm.</p>
-      <div class="bar">
-        <button id="fs-choose" type="button">Choose folder…</button>
-        <span class="meta">Folder: <span id="fs-folder" class="mono">none</span></span>
-      </div>
-      <div class="bar">
-        <progress id="fs-progress" hidden></progress>
-        <span id="fs-status" class="status" role="status"></span>
-      </div>
-      <div id="fs-undo-offer" hidden></div>
-      <div id="fs-result"></div>
-
-      <div id="fs-plan" hidden>
-        <div id="fs-summary"></div>
-        <div class="bar">
-          <button id="fs-move" type="button" disabled>Move photos</button>
-          <button id="fs-cancel" type="button" class="secondary">Cancel</button>
-        </div>
-        <section>
-          <h2>Folders</h2>
-          <div id="fs-folders" class="folders"></div>
-        </section>
-        <section>
-          <h2>Photos</h2>
-          <table>
-            <thead><tr><th></th><th>File</th><th>Taken</th><th>Moves to</th><th>Date from</th><th>Confidence</th></tr></thead>
-            <tbody id="fs-rows"></tbody>
-          </table>
-        </section>
-      </div>
-    </div>
-    <p class="meta">Your time zone: <span class="mono tz"></span>. It's used for photos whose date has no time zone.</p>
-  </div>
-
-  <!-- Preview photos -->
-  <div id="panel-preview" role="tabpanel" aria-labelledby="tab-preview" hidden>
-    <p>Pick photos to see the date each one was taken and the folder it would go into. Nothing is stored or moved.</p>
-    <div id="drop" class="drop" role="button" tabindex="0" aria-label="Choose photos">
+  <section class="step">
+    <h2>1. Choose photos</h2>
+    <div id="sp-drop" class="drop" role="button" tabindex="0" aria-label="Choose photos">
       <strong>Drop photos here, or click to choose</strong>
-      <span>JPEG, HEIC, PNG, TIFF, WebP and more. Select as many as you like.</span>
+      <span>JPEG, HEIC, PNG, TIFF, WebP, RAW and more. Add as many as you like, from anywhere.</span>
     </div>
-    <input id="picker" type="file" accept="image/*,.heic,.heif" multiple hidden>
-
     <div class="bar">
-      <button id="run" disabled>Sort preview</button>
-      <button id="clear" class="secondary" disabled>Clear</button>
-      <span id="status" class="status" role="status"></span>
+      <button id="sp-pick-files" type="button" class="secondary">Choose photos…</button>
+      <button id="sp-pick-folder" type="button" class="secondary">Choose a folder of photos…</button>
+      <button id="sp-clear-source" type="button" class="secondary" hidden>Clear</button>
+      <span id="sp-source-info" class="meta">No photos chosen yet.</span>
     </div>
-    <p class="meta">Your time zone: <span class="mono tz"></span>. It's used for photos whose date has no time zone.</p>
+    <input id="sp-files" type="file" accept="image/*,.heic,.heif,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2" multiple hidden>
+    <input id="sp-folder-input" type="file" webkitdirectory multiple hidden>
+  </section>
 
-    <section id="folders-section" hidden>
-      <h2>Folders</h2>
-      <div id="folders" class="folders"></div>
-    </section>
+  <section class="step">
+    <h2>2. Choose where to save</h2>
+    <p>Pick a folder on this computer. A <span class="mono">pictures</span> folder is created in it (or used, if
+      it's already there), and the photos are copied into year and month folders inside it. If you pick a folder
+      named <span class="mono">pictures</span>, it's used directly.</p>
+    <div id="sp-unsupported" class="notice warn" hidden>
+      <p><strong>This browser can't save into a folder.</strong> Open this page in Chrome or Edge on a computer
+        to copy photos. You can still choose photos here to see where each would go.</p>
+    </div>
+    <div class="bar">
+      <button id="sp-choose-dest" type="button" class="secondary">Choose folder…</button>
+      <span class="meta">Saving to: <span id="sp-dest" class="mono">not chosen</span></span>
+    </div>
+    <div id="sp-undo-offer" hidden></div>
+  </section>
 
-    <section id="results-section" hidden>
-      <h2>Photos</h2>
-      <table>
-        <thead><tr><th></th><th>File</th><th>Taken</th><th>Folder</th><th>Date from</th><th>Confidence</th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
-    </section>
+  <div class="bar">
+    <progress id="sp-progress" hidden></progress>
+    <span id="sp-status" class="status" role="status"></span>
   </div>
-</main>
+  <div id="sp-result"></div>
 
+  <section id="sp-plan" class="step" hidden>
+    <h2>3. Check and copy</h2>
+    <div id="sp-summary"></div>
+    <div class="bar">
+      <button id="sp-copy" type="button" disabled>Copy photos</button>
+    </div>
+    <h2>Folders</h2>
+    <div id="sp-folders" class="folders"></div>
+    <h2 class="spaced">Photos</h2>
+    <table>
+      <thead><tr><th></th><th>File</th><th>Taken</th><th>Goes to</th><th>Date from</th><th>Confidence</th></tr></thead>
+      <tbody id="sp-rows"></tbody>
+    </table>
+  </section>
+
+  <p class="meta">Your time zone: <span id="tz" class="mono"></span>. It's used for photos whose date has no time
+    zone. Your photos aren't uploaded or stored: only the first part of each file is sent, to read its date.</p>
+</main>
 <script type="module">
   import { browserTimeZone } from "/static/common.js";
-  document.querySelectorAll(".tz").forEach((n) => { n.textContent = browserTimeZone() || "unknown (server default used)"; });
-  const tabs = [["tab-folder", "panel-folder"], ["tab-preview", "panel-preview"]];
-  tabs.forEach(([tabId]) => document.getElementById(tabId).addEventListener("click", () => {
-    tabs.forEach(([t, p]) => {
-      const on = t === tabId;
-      document.getElementById(t).setAttribute("aria-selected", String(on));
-      document.getElementById(p).hidden = !on;
-    });
-  }));
+  document.getElementById("tz").textContent = browserTimeZone() || "unknown (server default used)";
 </script>
-<script type="module" src="/static/folder-sort.js"></script>
-<script type="module" src="/static/preview.js"></script>
+<script type="module" src="/static/save-to-pictures.js"></script>
 </body>
 </html>

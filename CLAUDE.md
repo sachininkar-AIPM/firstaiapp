@@ -5,8 +5,9 @@ Guidance for Claude Code when working in this repository.
 ## Product
 
 An image-sorting service. It takes a user's photos from a connected source,
-works out when each one was taken, and files them into year and month folders
-(`YYYY/MM`, e.g. `2023/07`); photos with no date at all go to `Unsorted`. An agent built on the Anthropic SDK drives the work: it lists
+works out when each one was taken, and files them under a `pictures` folder
+by year and month name: `pictures/YYYY/Mon`, e.g. `pictures/2023/Jun`.
+Photos with no date at all go to `pictures/Unsorted`. An agent built on the Anthropic SDK drives the work: it lists
 sources, reads metadata, resolves conflicting or missing dates, and proposes a
 sort for the user to approve. Phase 1 is operated from Slack.
 
@@ -122,9 +123,11 @@ tests/               mirrors app/; unit and integration tests
   back to UTC silently when a zone fails to load: raise.
 - The SLA clock runs in `America/Chicago`. Business-day and due-time logic
   takes the zone from settings and is tested across DST changes.
-- An image's sort folder is the local year and month at capture (`YYYY/MM`).
-  If no offset is known, use the user's configured zone and mark the date as
-  lower confidence.
+- An image's sort folder is the local year and month at capture, as
+  `YYYY/Mon` with fixed English month abbreviations (`Jan` … `Dec`, from
+  `MONTHS` in `app/dates/resolve.py`, never the locale). Lists of folders are
+  ordered by calendar (`folder_sort_key`), not alphabetically. If no offset is
+  known, use the user's configured zone and mark the date as lower confidence.
 
 ### Database
 
@@ -154,23 +157,27 @@ tests/               mirrors app/; unit and integration tests
 
 ### Web page (`app/static/`)
 
-- **Sort a folder** moves photos inside a folder on the user's own computer,
-  in the browser, with the File System Access API (Chrome and Edge only).
-  The server never sees the folder: it only reads dates from the bytes the
-  page sends (the first 1 MB of each file, or the whole file when that held
-  no EXIF date). Rules the page must keep:
-  - Show the plan and get confirmation before moving anything.
-  - Never overwrite: a clashing name gets ` (1)`, ` (2)`, ….
-  - Write the `photo-sort-log-*.json` undo log into the folder before the
-    first move; undo works from that log after the tab is closed.
-  - Without native `move()`, copy, check the copy's size, then delete the
-    original; on any failure leave the original in place.
-  - Only photos at the top of the chosen folder are sorted.
-- **Preview photos** uploads photos and shows where each would go; nothing is
-  stored or moved.
+- One page: choose photos (files, drag and drop, or a folder including its
+  subfolders), choose a folder on the user's computer to save into, check the
+  plan, copy. Photos are **copied** into `<chosen>/pictures/YYYY/Mon/`; if
+  the chosen folder is itself named `pictures`, it's used directly. Saving
+  uses the File System Access API (Chrome and Edge only); in other browsers
+  the plan still shows but nothing can be saved.
+- The server never sees the folders or stores photos: it only reads dates
+  from the bytes the page sends (the first 1 MB of each file, or the whole
+  file when that held no EXIF date). Rules the page must keep:
+  - Never change, move or delete an original.
+  - Show the plan and get confirmation before writing anything.
+  - Never overwrite. If the same photo (identical bytes) is already in its
+    folder, skip it; a different file with the same name gets ` (1)`, ….
+  - Write the `pictures/photo-sort-log-*.json` undo log before the first
+    copy. Undo deletes only copies that run made, and keeps any whose size
+    or modified time changed since.
 - There is no JavaScript test runner in the stack: check page changes in a
-  real browser (Playwright, with the private file system standing in for a
-  picked folder) before finishing.
+  real browser (Playwright, with the browser's private file system standing
+  in for a picked folder) before finishing. Don't intercept `/api/preview`
+  with `route.fetch()`: it corrupts uploads of folder-picked files; adjust
+  responses inside the page instead.
 
 ### HTTP
 

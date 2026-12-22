@@ -58,12 +58,25 @@ export const confidencePill = (img) => {
   return el("span", { class: `pill ${conf}` }, conf);
 };
 
-export const folderChips = (container, counts) => {
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// Order "YYYY/Mon" folders by calendar (Jan, Feb, ...), not alphabetically; others last.
+export const folderOrder = (a, b) => {
+  const key = (f) => {
+    const [y, m] = f.split("/");
+    const i = MONTHS.indexOf(m);
+    return /^\d{4}$/.test(y) && i >= 0 ? [Number(y), i, ""] : [99999, 0, f];
+  };
+  const [ka, kb] = [key(a), key(b)];
+  return ka[0] - kb[0] || ka[1] - kb[1] || ka[2].localeCompare(kb[2]);
+};
+
+// counts: {"2023/Jun": 3, ...}; prefix is shown before each folder name.
+export const folderChips = (container, counts, prefix = "") => {
   container.replaceChildren();
-  const entries = Object.entries(counts).sort(([a], [b]) =>
-    a === UNSORTED ? 1 : b === UNSORTED ? -1 : a.localeCompare(b));
+  const entries = Object.entries(counts).sort(([a], [b]) => folderOrder(a, b));
   entries.forEach(([folder, n]) =>
-    container.append(el("div", { class: "folder" }, folder, el("b", {}, String(n)))));
+    container.append(el("div", { class: "folder" }, prefix + folder, el("b", {}, String(n)))));
   if (!entries.length) container.append(el("span", { class: "empty" }, "No folders"));
 };
 
