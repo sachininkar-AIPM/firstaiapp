@@ -51,7 +51,8 @@ const canWrite = "showDirectoryPicker" in window;
 const tz = browserTimeZone();
 let sources = []; // File[]
 let results = []; // preview result per source, same order
-let dest = null; // FileSystemDirectoryHandle: the "pictures" folder itself
+let destBase = null; // the folder the user picked to save into
+let dest = null; // its "pictures" folder, once that exists (created on the first copy)
 let destLabel = ROOT_NAME; // how to name it to the user, e.g. "Photos/pictures"
 let objectUrls = [];
 let busy = false;
@@ -74,10 +75,19 @@ const setProgress = (done, total) => {
 const verb = (n, one, many) => (n === 1 ? one : many);
 const notice = (kind, ...children) => el("div", { class: `notice ${kind}` }, ...children);
 const isNotFound = (err) => err && (err.name === "NotFoundError" || err.name === "TypeMismatchError");
-const sourcePath = (f) => f.webkitRelativePath || f.name;
+// Path of a chosen photo as the user knows it, e.g. "pics/trip/IMG_1.jpg".
+const relPaths = new WeakMap(); // File -> path, for files read from a picked folder
+const sourcePath = (f) => relPaths.get(f) || f.webkitRelativePath || f.name;
+
+// True for "pics/pictures/2023/Jun/x.jpg": a file inside the chosen folder's own
+// pictures folder, i.e. an earlier result, not a photo to sort.
+const inOwnPictures = (path) => {
+  const parts = path.split("/");
+  return parts.length > 2 && parts[1].toLowerCase() === ROOT_NAME;
+};
 
 function refreshButtons() {
-  const ready = !busy && dest && sources.length && results.length === sources.length;
+  const ready = !busy && destBase && sources.length && results.length === sources.length;
   ui.copy.disabled = !ready;
   ui.copy.textContent = `Copy ${plural(sources.length, "photo")} to ${destLabel}`;
   for (const b of [ui.pickFiles, ui.pickFolder, ui.clearSource, ui.chooseDest]) b.disabled = busy;
@@ -189,10 +199,10 @@ async function readJson(dir, name) {
 
 // ---------------------------------------------------------------- choose photos
 
-function addSources(fileList) {
+function addSources(fileList, { skipped = 0, inPictures = 0 } = {}) {
   const seen = new Set(sources.map((f) => `${sourcePath(f)}|${f.size}|${f.lastModified}`));
-  let skipped = 0;
   for (const f of Array.from(fileList)) {
+    if (inOwnPictures(sourcePath(f))) { inPictures++; continue; }
     if (!IMAGE_EXT.test(f.name)) { skipped++; continue; }
     const key = `${sourcePath(f)}|${f.size}|${f.lastModified}`;
     if (seen.has(key)) continue;
@@ -200,7 +210,63 @@ function addSources(fileList) {
     sources.push(f);
   }
   ui.result.replaceChildren();
-  readDates(skipped);
+  readDates(skipped, inPictures);
+}
+
+// Read every photo in a picked folder and its subfolders, except its own
+// "pictures" folder (earlier results) and hidden folders.
+async function collectFolder(root) {
+  const files = [];
+  let skipped = 0;
+  let inPictures = 0;
+  const walk = async (dir, prefix, depth) => {
+    for await (const [name, handle] of dir.entries()) {
+      if (handle.kind === "directory") {
+        if (name.startsWith(".")) continue;
+        if (depth === 0 && name.toLowerCase() === ROOT_NAME) { inPictures++; continue; }
+        await walk(handle, `${prefix}/${name}`, depth + 1);
+      } else if (IMAGE_EXT.test(name)) {
+        const file = await handle.getFile();
+        relPaths.set(file, `${prefix}/${name}`);
+        files.push(file);
+        if (files.length % 200 === 0) setStatus(`Finding photos: ${files.length}`);
+      } else if (!LOG_NAME.test(name)) {
+        skipped++;
+      }
+    }
+  };
+  await walk(root, root.name, 0);
+  return { files, skipped, inPictures };
+}
+
+async function pickSourceFolder() {
+  if (busy) return;
+  if (!canWrite) { ui.folderInput.click(); return; } // other browsers: read-only folder upload
+  let picked;
+  try {
+    // Edit permission, because by default the photos are saved into this folder.
+    picked = await window.showDirectoryPicker({ id: "photo-sort-source", mode: "readwrite" });
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    setStatus(err.message || String(err), true);
+    return;
+  }
+  setBusy(true);
+  let found;
+  try {
+    setStatus("Finding photos…");
+    found = await collectFolder(picked);
+    // Save into this folder's own pictures folder unless a destination was chosen already.
+    if (!destBase) await setDest(picked, { auto: true });
+  } catch (err) {
+    setStatus(`Couldn't read that folder: ${err.message || err}`, true);
+    return;
+  } finally {
+    setBusy(false);
+  }
+  setStatus("");
+  addSources(found.files, { skipped: found.skipped, inPictures: found.inPictures ? 1 : 0 });
+  await offerUndo();
 }
 
 function clearSources() {
@@ -216,11 +282,14 @@ function clearSources() {
   refreshButtons();
 }
 
-async function readDates(skippedNonPhotos = 0) {
+async function readDates(skippedNonPhotos = 0, inPictures = 0) {
   const token = ++readToken;
   const files = [...sources];
+  const notes = [];
+  if (skippedNonPhotos) notes.push(`${plural(skippedNonPhotos, "other file")} ignored`);
+  if (inPictures) notes.push(`its own ${ROOT_NAME} folder left out`);
   ui.sourceInfo.textContent = `${plural(files.length, "photo")} chosen`
-    + (skippedNonPhotos ? ` (${plural(skippedNonPhotos, "other file")} ignored)` : "") + ".";
+    + (notes.length ? ` (${notes.join("; ")})` : "") + ".";
   hidePlan();
   if (!files.length) { refreshButtons(); return; }
   setBusy(true);
@@ -283,7 +352,7 @@ function renderPlan() {
     const folder = folderOf(result);
     counts[folder] = (counts[folder] || 0) + 1;
     const nameCell = el("td", {}, el("div", { class: "name" }, file.name));
-    if (file.webkitRelativePath) nameCell.append(el("div", { class: "meta" }, file.webkitRelativePath));
+    if (sourcePath(file) !== file.name) nameCell.append(el("div", { class: "meta" }, sourcePath(file)));
     nameCell.append(evidenceDetails(result) || "");
     ui.rows.append(el("tr", {},
       el("td", { class: "thumb" }, thumbnail(file, objectUrls)),
@@ -313,6 +382,35 @@ function renderPlan() {
 
 // ---------------------------------------------------------------- destination
 
+// Use `picked` as the place to save: its "pictures" folder, or itself if it's named so.
+// Nothing is created here: a new pictures folder is made only when copying starts.
+async function setDest(picked, { auto = false } = {}) {
+  const notes = [];
+  destBase = picked;
+  if (picked.name.toLowerCase() === ROOT_NAME) {
+    dest = picked;
+    destLabel = picked.name;
+    if (!auto) notes.push("the folder you chose");
+  } else {
+    const existed = await dirExists(picked, ROOT_NAME);
+    dest = existed ? await picked.getDirectoryHandle(ROOT_NAME) : null;
+    destLabel = `${picked.name}/${ROOT_NAME}`;
+    if (!existed) notes.push("created when you copy");
+  }
+  if (auto) notes.push("from step 1; you can change it");
+  ui.destInfo.textContent = destLabel + (notes.length ? ` (${notes.join("; ")})` : "");
+  refreshButtons();
+}
+
+// Remove the pictures folder if this page created it and it's empty.
+async function removeRootIfEmpty() {
+  if (!dest || dest === destBase) return;
+  try {
+    await destBase.removeEntry(ROOT_NAME); // fails if not empty: fine
+    dest = null;
+  } catch { /* keep it */ }
+}
+
 async function chooseDest() {
   if (busy) return;
   let picked;
@@ -324,16 +422,7 @@ async function chooseDest() {
     return;
   }
   try {
-    if (picked.name.toLowerCase() === ROOT_NAME) {
-      dest = picked;
-      destLabel = picked.name;
-      ui.destInfo.textContent = `${destLabel} (the folder you chose)`;
-    } else {
-      const existed = await dirExists(picked, ROOT_NAME);
-      dest = await picked.getDirectoryHandle(ROOT_NAME, { create: true });
-      destLabel = `${picked.name}/${ROOT_NAME}`;
-      ui.destInfo.textContent = `${destLabel}${existed ? "" : " (new folder)"}`;
-    }
+    await setDest(picked);
   } catch (err) {
     setStatus(`Couldn't open that folder: ${err.message || err}`, true);
     return;
@@ -346,13 +435,24 @@ async function chooseDest() {
 // ---------------------------------------------------------------- copy
 
 async function copyAll() {
-  if (busy || !dest || !sources.length) return;
+  if (busy || !destBase || !sources.length) return;
   const where = destLabel;
   if (!confirm(`Copy ${plural(sources.length, "photo")} into year and month folders in “${where}”?`)) return;
   setBusy(true);
   ui.result.replaceChildren();
 
   // 1. Create folders and decide each photo's name (or skip it as already there).
+  let createdRoot = false;
+  if (!dest) {
+    try {
+      dest = await destBase.getDirectoryHandle(ROOT_NAME, { create: true });
+      createdRoot = true;
+    } catch (err) {
+      setStatus(`Couldn't create the ${ROOT_NAME} folder, so nothing was copied: ${err.message || err}`, true);
+      setBusy(false);
+      return;
+    }
+  }
   const created = [];
   const dirs = new Map();
   const reserved = new Map();
@@ -374,6 +474,7 @@ async function copyAll() {
     }
   } catch (err) {
     await removeEmptyDirs(created);
+    if (createdRoot) await removeRootIfEmpty();
     setStatus(`Couldn't prepare the folders, so nothing was copied: ${err.message || err}`, true);
     setProgress(null);
     setBusy(false);
@@ -387,6 +488,7 @@ async function copyAll() {
     kind: "copy",
     created_at: new Date().toISOString(),
     time_zone: tz,
+    created_root: createdRoot,
     created_dirs: created,
     copies: copies.map(({ file, to }) => ({ from: sourcePath(file), to, size: file.size })),
   };
@@ -395,6 +497,7 @@ async function copyAll() {
       await writeJson(dest, logName, log);
     } catch (err) {
       await removeEmptyDirs(created);
+      if (createdRoot) await removeRootIfEmpty();
       setStatus(`Couldn't write the undo log, so nothing was copied: ${err.message || err}`, true);
       setProgress(null);
       setBusy(false);
@@ -422,7 +525,10 @@ async function copyAll() {
     if (done.length) await writeJson(dest, logName, { ...log, copies: done });
     else if (copies.length) await dest.removeEntry(logName);
   } catch { /* the planned list stays; undo skips what isn't there */ }
-  if (!done.length) await removeEmptyDirs(created);
+  if (!done.length) {
+    await removeEmptyDirs(created);
+    if (createdRoot) await removeRootIfEmpty();
+  }
 
   setProgress(null);
   setStatus("");
@@ -516,6 +622,7 @@ async function undo(logName) {
   await removeEmptyDirs(log.created_dirs || []);
   if (failed.length) await writeJson(dest, logName, { ...log, copies: failed.map(({ error, ...c }) => c) });
   else await dest.removeEntry(logName).catch(() => {});
+  if (!failed.length && log.created_root) await removeRootIfEmpty();
 
   setProgress(null);
   setStatus("");
@@ -536,7 +643,7 @@ async function undo(logName) {
 // ---------------------------------------------------------------- wire up
 
 ui.pickFiles.addEventListener("click", () => ui.filesInput.click());
-ui.pickFolder.addEventListener("click", () => ui.folderInput.click());
+ui.pickFolder.addEventListener("click", pickSourceFolder);
 ui.filesInput.addEventListener("change", () => { addSources(ui.filesInput.files); ui.filesInput.value = ""; });
 ui.folderInput.addEventListener("change", () => { addSources(ui.folderInput.files); ui.folderInput.value = ""; });
 ui.clearSource.addEventListener("click", clearSources);

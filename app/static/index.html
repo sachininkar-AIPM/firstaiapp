@@ -24,15 +24,18 @@
       <button id="sp-clear-source" type="button" class="secondary" hidden>Clear</button>
       <span id="sp-source-info" class="meta">No photos chosen yet.</span>
     </div>
+    <p class="meta">Tip: to sort a folder where it is, choose it with <em>Choose a folder of photos…</em>. Its photos
+      (subfolders included) are copied into a <span class="mono">pictures</span> folder inside it, so step 2 is
+      filled in for you. Its own <span class="mono">pictures</span> folder is never read as new photos.</p>
     <input id="sp-files" type="file" accept="image/*,.heic,.heif,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2" multiple hidden>
     <input id="sp-folder-input" type="file" webkitdirectory multiple hidden>
   </section>
 
   <section class="step">
     <h2>2. Choose where to save</h2>
-    <p>Pick a folder on this computer. A <span class="mono">pictures</span> folder is created in it (or used, if
-      it's already there), and the photos are copied into year and month folders inside it. If you pick a folder
-      named <span class="mono">pictures</span>, it's used directly.</p>
+    <p>Pick a folder on this computer. The photos are copied into year and month folders inside its
+      <span class="mono">pictures</span> folder, which is created when you copy if it isn't there yet. If you pick
+      a folder named <span class="mono">pictures</span>, it's used directly.</p>
     <div id="sp-unsupported" class="notice warn" hidden>
       <p><strong>This browser can't save into a folder.</strong> Open this page in Chrome or Edge on a computer
         to copy photos. You can still choose photos here to see where each would go.</p>

@@ -160,7 +160,11 @@ tests/               mirrors app/; unit and integration tests
 - One page: choose photos (files, drag and drop, or a folder including its
   subfolders), choose a folder on the user's computer to save into, check the
   plan, copy. Photos are **copied** into `<chosen>/pictures/YYYY/Mon/`; if
-  the chosen folder is itself named `pictures`, it's used directly. Saving
+  the chosen folder is itself named `pictures`, it's used directly. Choosing a
+  source folder (Chrome and Edge) also makes it the place to save, unless one
+  was chosen already, so a folder can be sorted where it is in one step; its
+  own top-level `pictures` folder is never read as source photos. The
+  `pictures` folder is created only when copying starts. Saving
   uses the File System Access API (Chrome and Edge only); in other browsers
   the plan still shows but nothing can be saved.
 - The server never sees the folders or stores photos: it only reads dates
